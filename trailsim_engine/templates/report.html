@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ race }} — simulación de {{ athlete.name }}</title>
+<style>
+@page { size: A4; margin: 16mm 14mm 16mm 14mm;
+  @bottom-left { content: "TrailSim · {{ race }} · {{ athlete.name }}"; font: 7.5pt "DejaVu Sans"; color: #718096; }
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt "DejaVu Sans"; color: #718096; } }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 8.6pt; color: #2d3748; line-height: 1.4; }
+h1 { font-size: 17pt; color: #fff; margin: 0; }
+h2 { font-size: 12pt; color: #1a365d; border-bottom: 2px solid #1a365d; padding-bottom: 3px; margin: 0 0 8px; }
+h3 { font-size: 9.5pt; color: #1a365d; margin: 12px 0 5px; }
+.band { background: #1a365d; color: #fff; padding: 12px 14px; margin-bottom: 10px; }
+.band .meta { font-size: 8.5pt; color: #cbd5e0; margin-top: 4px; }
+.cards { display: flex; gap: 8px; margin: 8px 0 10px; }
+.card { flex: 1; background: #edf2f7; padding: 8px 10px; }
+.card .lab { font-size: 7.5pt; color: #4a5568; }
+.card .val { font-size: 16pt; color: #1a365d; font-weight: bold; }
+.card .val.sm { font-size: 12.5pt; padding: 3px 0 2px; }
+.card .sub { font-size: 7.5pt; color: #4a5568; }
+.keys { margin: 0 0 10px; padding: 0; list-style: none; }
+.keys li { border-left: 3px solid #1a365d; padding: 4px 8px; margin-bottom: 5px; background: #f7fafc; }
+table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 7.8pt; }
+th { background: #4a5568; color: #fff; text-align: left; padding: 4px 5px; font-weight: bold; }
+td { padding: 3.5px 5px; border-bottom: 0.5px solid #e2e8f0; }
+tr:nth-child(even) td { background: #f7fafc; }
+td.n, th.n { text-align: right; }
+tr.tot td { font-weight: bold; border-top: 1px solid #4a5568; background: #edf2f7; }
+img { width: 100%; }
+.two { display: flex; gap: 10px; }
+.two > div { flex: 1; }
+.note { font-size: 7.6pt; color: #4a5568; }
+.warn { background: #fff5f5; border-left: 3px solid #c53030; padding: 5px 8px; margin: 6px 0; font-size: 8pt; }
+.page { page-break-before: always; }
+ul.tight { margin: 4px 0; padding-left: 16px; } ul.tight li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<div class="band">
+  <h1>{{ race }}</h1>
+  <div class="meta">Simulación para {{ athlete.name }} · Salida {{ date }} a las {{ start }} ({{ tz }}) · Tiempo límite: {{ cutoff }} · Generado el {{ generated }}</div>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="lab">Tiempo más probable</div><div class="val">{{ p50 }} h</div><div class="sub">Mediana de {{ n }} escenarios</div></div>
+  <div class="card"><div class="lab">Rango probable (P10–P90)</div><div class="val sm">{{ p10 }} a {{ p90 }}</div><div class="sub">8 de cada 10 escenarios</div></div>
+  <div class="card"><div class="lab">Probabilidad de cumplir el corte</div><div class="val">{{ pcut }}</div><div class="sub">{{ cutoff }}</div></div>
+  <div class="card"><div class="lab">Llegada probable</div><div class="val">{{ eta }}</div><div class="sub">Rango {{ eta_range }}</div></div>
+</div>
+
+<h3>Lo que define tu carrera</h3>
+<ul class="keys">{% for k in keys %}<li>{{ k }}</li>{% endfor %}</ul>
+
+{% if extrapolated %}<div class="warn">La carrera dura más que tu actividad más larga. A partir de las {{ calib.maxh }} h en movimiento, la caída por fatiga se extrapola y el rango real puede ser más amplio.</div>{% endif %}
+
+<img src="{{ img_finish }}">
+
+<h3>Escenarios</h3>
+<table>
+<tr><th>Escenario</th><th class="n">P10</th><th class="n">Mediana</th><th class="n">P90</th><th class="n">Tiempo detenido</th><th class="n">Prob. de cumplir el corte</th></tr>
+{% for s in scenarios %}<tr><td>{{ s.label }}</td><td class="n">{{ s.p10 }}</td><td class="n">{{ s.p50 }}</td><td class="n">{{ s.p90 }}</td><td class="n">{{ s.stops }}</td><td class="n">{{ s.pc }}</td></tr>{% endfor %}
+</table>
+
+<div class="page"></div>
+<h2>La carrera</h2>
+<img src="{{ img_profile }}">
+<div class="two">
+<div>
+<h3>El recorrido en números</h3>
+<table>
+<tr><th>Dato</th><th class="n">Valor</th></tr>
+<tr><td>Distancia</td><td class="n">{{ course.km }} km</td></tr>
+<tr><td>Desnivel positivo / negativo (limpio)</td><td class="n">+{{ course.up }} / −{{ course.down }} m</td></tr>
+<tr><td>Densidad vertical</td><td class="n">{{ course.dens }} m/km</td></tr>
+<tr><td>Kilómetros-esfuerzo (km + D+/100)</td><td class="n">{{ course.ke }}</td></tr>
+<tr><td>Altitud mínima / máxima</td><td class="n">{{ course.emin }} / {{ course.emax }} m</td></tr>
+<tr><td>km sobre 2,500 m / 3,000 m</td><td class="n">{{ course.k2500 }} / {{ course.k3000 }}</td></tr>
+<tr><td>km de subida ≥15% / bajada ≤−15%</td><td class="n">{{ course.steep_up }} / {{ course.steep_dn }}</td></tr>
+<tr><td>km de noche (escenario mediano)</td><td class="n">{{ course.night }}</td></tr>
+</table>
+<p class="note">El desnivel se calcula con el perfil cada 50 m y un umbral de 5 m, para no sumar el ruido del GPS.</p>
+</div>
+<div><img src="{{ img_grades }}" style="margin-top:22px"></div>
+</div>
+
+<div class="page"></div>
+<h2>Plan por abastos</h2>
+<p class="note">Horas de reloj al llegar a cada punto. P10 es un día muy bueno; P90, uno complicado. El techo de FC es una guía para no pasarte: {{ athlete.lthr }} ppm es tu umbral.</p>
+<table>
+<tr><th>Tramo</th><th class="n">km</th><th class="n">D+</th><th class="n">D−</th><th class="n">Alt. máx.</th><th class="n">Duración</th><th class="n">P10</th><th class="n">Mediana</th><th class="n">P90</th><th class="n">Corte</th><th class="n">Prob. corte</th><th class="n">Margen</th><th class="n">FC máx.</th></tr>
+{% for r in sections %}<tr><td>{{ r.tramo }}</td><td class="n">{{ r.km }}</td><td class="n">{{ r.dmas }}</td><td class="n">{{ r.dmenos }}</td><td class="n">{{ r.altmax }}</td><td class="n">{{ r.dur }}</td><td class="n">{{ r.p10 }}</td><td class="n">{{ r.p50 }}</td><td class="n">{{ r.p90 }}</td><td class="n">{{ r.corte }}</td><td class="n">{{ r.pcorte }}</td><td class="n">{{ r.margen }}</td><td class="n">{{ r.fc }}</td></tr>{% endfor %}
+</table>
+<ul class="tight note">
+<li>Techo de FC: 90% del umbral en las 2 primeras horas; 92% en subidas largas de la primera mitad y 90% después; 88% en tramos corribles.</li>
+<li>El tiempo detenido del escenario principal ({{ stops }}) se reparte a lo largo de la carrera. Si paras menos, ganas ese tiempo directamente.</li>
+</ul>
+
+<h3>Nutrición e hidratación por tramo (escenario mediano)</h3>
+<p class="note">Objetivo: {{ nut.cho }} g de carbohidratos, {{ nut.ml_lo }}–{{ nut.ml_hi }} ml de líquido y {{ nut.na }} mg de sodio por hora. Bebe según la sed dentro del rango.</p>
+<table>
+<tr><th>Tramo</th><th class="n">Duración</th><th class="n">Carbohidratos (g)</th><th class="n">Líquido (ml)</th><th class="n">Sodio (mg)</th></tr>
+{% for r in nutrition %}<tr><td>{{ r.tramo }}</td><td class="n">{{ r.h }}</td><td class="n">{{ r.cho }}</td><td class="n">{{ r.liq }}</td><td class="n">{{ r.na }}</td></tr>{% endfor %}
+<tr class="tot"><td>Total</td><td class="n">{{ nut_tot.h }}</td><td class="n">{{ nut_tot.cho }}</td><td class="n">{{ nut_tot.liq }}</td><td class="n">{{ nut_tot.na }}</td></tr>
+</table>
+
+<div class="page"></div>
+<h2>Tu perfil de corredor</h2>
+<div class="two">
+<div><img src="{{ img_curve }}"></div>
+<div><img src="{{ img_fatigue }}"></div>
+</div>
+<table>
+<tr><th>Parámetro calibrado</th><th class="n">Valor</th><th>Qué significa</th></tr>
+<tr><td>Velocidad fresca en plano</td><td class="n">{{ calib.v0 }} km/h</td><td>En movimiento, sin fatiga y a baja altitud</td></tr>
+<tr><td>Velocidad vertical fresca al 15%</td><td class="n">{{ calib.vam15 }} m/h</td><td>Ritmo de ascenso en subida típica</td></tr>
+<tr><td>Velocidad a las 10 h en movimiento</td><td class="n">{{ calib.fat10 }}%</td><td>Respecto a tu velocidad fresca, a igual pendiente</td></tr>
+<tr><td>Variabilidad entre carreras</td><td class="n">±{{ calib.sigma }}%</td><td>Día, terreno y condiciones; se reduce con más carreras</td></tr>
+<tr><td>Esfuerzo más largo en los datos</td><td class="n">{{ calib.maxh }} h</td><td>Horas en movimiento</td></tr>
+<tr><td>Datos usados</td><td class="n">{{ calib.nact }} act. · {{ calib.nseg }} tramos</td><td>{{ calib.nraces }} carreras; las carreras definen el nivel esperado</td></tr>
+</table>
+
+<div class="page"></div>
+<h2>Datos, validación y supuestos</h2>
+<h3>Actividades de calibración</h3>
+<table>
+<tr><th>Archivo</th><th>Fecha</th><th>Tipo</th><th class="n">km</th><th class="n">D+</th><th class="n">Tiempo</th><th class="n">Detenido</th><th>Usada</th><th>Avisos</th></tr>
+{% for a in activities %}<tr><td>{{ a.name }}</td><td>{{ a.date }}</td><td>{{ a.tipo }}</td><td class="n">{{ a.km }}</td><td class="n">{{ a.up }}</td><td class="n">{{ a.h }}</td><td class="n">{{ a.stop }}</td><td>{{ a.used }}</td><td class="note">{{ a.warn }}</td></tr>{% endfor %}
+</table>
+
+<h3>Validación: predecir cada carrera sin usarla</h3>
+{% if validation %}
+<table>
+<tr><th>Actividad</th><th>Tipo</th><th class="n">Real</th><th class="n">Predicho</th><th class="n">Rango P10–P90</th><th class="n">Error</th><th>Dentro del rango</th></tr>
+{% for v in validation %}<tr><td>{{ v.name }}</td><td>{{ v.tipo }}</td><td class="n">{{ v.real }}</td><td class="n">{{ v.pred }}</td><td class="n">{{ v.rng }}</td><td class="n">{{ v.err }}</td><td>{{ v.inside }}</td></tr>{% endfor %}
+</table>
+<p class="note">Error mediano: {{ "%.0f"|format(val_summary.mae) }}%. El tiempo real cayó dentro del rango en {{ val_summary.cover }} de {{ val_summary.n }} pruebas. Con pocas carreras, este error es la mejor medida de cuánto confiar en la proyección.</p>
+{% else %}<p class="note">No hay suficientes actividades de 3 h o más para validar.</p>{% endif %}
+
+<h3>Supuestos del modelo</h3>
+<ul class="tight note">
+<li>Velocidad en movimiento por tramo de 200 m, según la pendiente, las horas acumuladas en movimiento y tu nivel en carreras. La curva se ajusta con tus datos y, donde hay pocos, se apoya en el costo energético de la pendiente (Minetti et al., 2002).</li>
+<li>Altitud: pérdida de {{ (sc.alt_c[0]*100)|round(0)|int }}–{{ (sc.alt_c[1]*100)|round(0)|int }}% de velocidad por cada 1,000 m sobre {{ alt_threshold }} m, para alguien que vive a baja altitud (referencia: caída de VO₂máx de ≈6.3% por 1,000 m, Wehrlin y Hallén, 2006).</li>
+<li>Noche (entre el anochecer y el amanecer civiles en la fecha y el lugar de la carrera): {{ (sc.night_pen[0]*100)|round(0)|int }}–{{ (sc.night_pen[1]*100)|round(0)|int }}% más lento.</li>
+<li>Escenario principal: forma {{ "%+.0f"|format(sc.form_pct) }}% (±{{ sc.form_sd }}), terreno "{{ sc.technicality }}", probabilidad de lluvia {{ (sc.rain_prob*100)|round(0)|int }}%.</li>
+<li>Tiempo detenido detectado cuando el desplazamiento neto en ±30 s es menor a 0.3 m/s. Puede diferir del que reporta Garmin; el modelo usa la misma regla para calibrar y simular.</li>
+<li>No incluye: lesiones, abandono, errores de ruta, calor extremo ni cambios del recorrido.</li>
+</ul>
+</body>
+</html>
