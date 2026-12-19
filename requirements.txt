@@ -1,0 +1,11 @@
+streamlit>=1.50
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+matplotlib>=3.8
+fitparse>=1.2.0
+gpxpy>=1.6
+astral>=3.2
+jinja2>=3.1
+weasyprint>=62
+pillow>=10
